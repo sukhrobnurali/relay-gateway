@@ -1,0 +1,117 @@
+[project]
+name = "relay-gateway"
+version = "0.1.0"
+description = "Self-hosted-first OpenAI-compatible gateway for vLLM, Ollama, and cloud fallback."
+readme = "README.md"
+requires-python = ">=3.12"
+license = "Apache-2.0"
+authors = [
+  { name = "Sukhrob Nurali", email = "sukhrobnuralievv@gmail.com" },
+]
+keywords = ["llm", "gateway", "vllm", "ollama", "openai", "self-hosted"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Framework :: FastAPI",
+  "Intended Audience :: Developers",
+  "Intended Audience :: System Administrators",
+  "License :: OSI Approved :: Apache Software License",
+  "Operating System :: POSIX :: Linux",
+  "Operating System :: MacOS",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Internet :: WWW/HTTP",
+  "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = [
+  "fastapi[standard]>=0.136.0,<0.140",
+  "pydantic>=2.13.0,<3",
+  "pydantic-settings>=2.14.0,<3",
+  "httpx>=0.28.1,<0.30",
+  "redis>=7.4.0,<8",
+  "structlog>=25.5.0,<26",
+  "prometheus-client>=0.25.0,<0.30",
+  "argon2-cffi>=25.1.0,<26",
+  "tiktoken>=0.12.0,<0.20",
+  "pyyaml>=6.0.3,<7",
+  "anyio>=4.13.0,<5",
+]
+
+[project.optional-dependencies]
+# pull a real tokenizer when accurate TPM enforcement is needed for open models
+hf = ["transformers>=4.50.0"]
+
+[project.scripts]
+relay-gateway = "relay_gateway.main:run"
+
+[project.urls]
+Homepage = "https://github.com/sukhrobnurali/relay-gateway"
+Documentation = "https://github.com/sukhrobnurali/relay-gateway#readme"
+Issues = "https://github.com/sukhrobnurali/relay-gateway/issues"
+
+[dependency-groups]
+dev = [
+  "pytest>=9.0.0",
+  "pytest-asyncio>=1.3.0",
+  "pytest-cov>=7.1.0",
+  "respx>=0.22.0",
+  "fakeredis>=2.30.0",
+  "ruff>=0.15.0",
+  "pyright>=1.1.400",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/relay_gateway"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = [
+  "E", "F", "W",   # pycodestyle/pyflakes
+  "I",             # isort
+  "N",             # pep8-naming
+  "UP",            # pyupgrade
+  "B",             # flake8-bugbear
+  "C4",            # comprehensions
+  "SIM",           # simplify
+  "ARG",           # unused args
+  "PTH",           # use pathlib
+  "RUF",           # ruff-specific
+]
+ignore = ["E501"]  # let formatter handle line length
+
+[tool.ruff.format]
+quote-style = "double"
+docstring-code-format = true
+
+[tool.pyright]
+include = ["src", "tests"]
+exclude = ["**/__pycache__", "**/.venv"]
+pythonVersion = "3.12"
+typeCheckingMode = "standard"
+reportMissingImports = "error"
+reportMissingTypeStubs = false
+
+[tool.pytest.ini_options]
+minversion = "9.0"
+addopts = "-ra --strict-markers"
+asyncio_mode = "auto"
+testpaths = ["tests"]
+
+[tool.coverage.run]
+source = ["src/relay_gateway"]
+branch = true
+
+[tool.coverage.report]
+fail_under = 85
+exclude_lines = [
+  "pragma: no cover",
+  "if TYPE_CHECKING:",
+  "raise NotImplementedError",
+]
