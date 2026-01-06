@@ -1,0 +1,41 @@
+services:
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    volumes:
+      - redis-data:/data
+
+  ollama:
+    image: ollama/ollama:latest
+    restart: unless-stopped
+    volumes:
+      - ollama-data:/root/.ollama
+    # uncomment for direct testing of the upstream
+    # ports:
+    #   - "11434:11434"
+
+  gateway:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      redis:
+        condition: service_healthy
+    environment:
+      RELAY_REDIS_URL: redis://redis:6379/0
+      RELAY_CONFIG_FILE: /app/config.yaml
+    # mount your own config.yaml here once you have one
+    # volumes:
+    #   - ../config.yaml:/app/config.yaml:ro
+    ports:
+      - "8080:8080"
+
+volumes:
+  redis-data:
+  ollama-data:
