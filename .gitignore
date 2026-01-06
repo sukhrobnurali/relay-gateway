@@ -1,0 +1,54 @@
+# python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+
+# venvs
+.venv/
+venv/
+env/
+ENV/
+
+# packaging / build
+build/
+dist/
+*.egg-info/
+*.egg
+.eggs/
+pip-wheel-metadata/
+
+# tests / coverage
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+.cache/
+
+# typing / lint
+.mypy_cache/
+.ruff_cache/
+.pyright/
+.pytype/
+
+# editors
+.idea/
+.vscode/
+*.swp
+*.swo
+.DS_Store
+
+# secrets / local
+.env
+.env.local
+.env.*.local
+*.local.yaml
+*.local.yml
+
+# claude code per-machine state
+.claude/
+
+# project-internal: source brief, not for public history
+01_llm_gateway_brief.md
