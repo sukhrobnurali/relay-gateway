@@ -8,9 +8,11 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from relay_gateway import __version__
+from relay_gateway.api.chat import router as chat_router
 from relay_gateway.api.health import router as health_router
 from relay_gateway.api.models import router as models_router
 from relay_gateway.config import Settings, load_settings
+from relay_gateway.routing.router import Router
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -18,9 +20,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
-        # Startup hooks (httpx client, redis pool, ...) attach to _app.state in
-        # later commits. Nothing to set up yet.
-        yield
+        rt = Router(settings)
+        _app.state.router = rt
+        try:
+            yield
+        finally:
+            await rt.aclose()
 
     app = FastAPI(
         title="relay-gateway",
@@ -31,6 +36,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     app.include_router(health_router)
     app.include_router(models_router)
+    app.include_router(chat_router)
     return app
 
 
