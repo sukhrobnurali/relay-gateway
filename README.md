@@ -3,7 +3,7 @@
 > Self-hosted-first, OpenAI-compatible gateway for vLLM, Ollama, and cloud fallback.
 > Auth, rate limiting, multi-backend routing, observability — one `docker compose up`.
 
-**Status:** WIP (v0.1.0 in progress).
+**Status:** WIP, v0.1.0 in progress.
 
 ## Why
 
