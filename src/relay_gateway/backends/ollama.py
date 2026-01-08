@@ -228,14 +228,55 @@ class OllamaBackend:
                     usage=self._usage_from_ollama(payload) if done else None,
                 )
 
-    # -- completions / embeddings (stubs filled in on later days) -----------
+    # -- legacy /v1/completions ---------------------------------------------
 
     async def completion(
         self,
         request: CompletionRequest,
         upstream_model: str,
     ) -> CompletionResponse:
-        raise NotImplementedError
+        from relay_gateway.errors import InvalidRequestError
+        from relay_gateway.schemas.openai import CompletionChoice
+
+        prompt: str
+        if isinstance(request.prompt, str):
+            prompt = request.prompt
+        elif isinstance(request.prompt, list) and request.prompt and isinstance(
+            request.prompt[0], str
+        ):
+            prompt = "\n".join(p for p in request.prompt if isinstance(p, str))
+        else:
+            # token-id prompts: not supported by Ollama's /api/generate path
+            raise InvalidRequestError(
+                "token-id prompts are not supported by the ollama backend",
+                code="unsupported_prompt_format",
+                param="prompt",
+            )
+
+        body: dict[str, Any] = {"model": upstream_model, "prompt": prompt, "stream": False}
+        opts = self._build_options(request)
+        if opts:
+            body["options"] = opts
+        if request.stop is not None:
+            opts.setdefault(
+                "stop", [request.stop] if isinstance(request.stop, str) else request.stop
+            )
+
+        resp = await self._client.post(f"{self.base_url}/api/generate", json=body)
+        resp.raise_for_status()
+        data = resp.json()
+
+        return CompletionResponse(
+            model=request.model,
+            choices=[
+                CompletionChoice(
+                    index=0,
+                    text=data.get("response", ""),
+                    finish_reason=self._finish_reason(data.get("done_reason")),  # type: ignore[arg-type]
+                )
+            ],
+            usage=self._usage_from_ollama(data),
+        )
 
     async def embeddings(
         self,

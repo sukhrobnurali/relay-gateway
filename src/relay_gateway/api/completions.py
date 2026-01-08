@@ -1,0 +1,42 @@
+"""``POST /v1/completions`` - the legacy text-completion endpoint.
+
+Mostly translated by each backend; we keep it thin here.
+"""
+
+from __future__ import annotations
+
+from fastapi import APIRouter, Request
+
+from relay_gateway.errors import GatewayError
+from relay_gateway.routing.router import Router
+from relay_gateway.schemas.openai import CompletionRequest, CompletionResponse
+
+router = APIRouter(prefix="/v1", tags=["completions"])
+
+
+def _get_router(request: Request) -> Router:
+    rt: Router | None = getattr(request.app.state, "router", None)
+    if rt is None:
+        raise GatewayError("router not initialised", code="router_not_ready")
+    return rt
+
+
+class StreamingNotImplementedError(GatewayError):
+    status_code = 501
+    error_type = "server_error"
+    code = "streaming_unimplemented"
+
+
+@router.post("/completions", response_model=CompletionResponse)
+async def completions(
+    body: CompletionRequest,
+    request: Request,
+) -> CompletionResponse:
+    rt = _get_router(request)
+    backend, upstream_model = rt.resolve(body.model)
+
+    if body.stream:
+        raise StreamingNotImplementedError(
+            "streaming legacy completions are not supported in v0.1"
+        )
+    return await backend.completion(body, upstream_model)
