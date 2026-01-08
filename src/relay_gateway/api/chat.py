@@ -2,19 +2,22 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Request
+from collections.abc import AsyncIterator
 
+from fastapi import APIRouter, Request
+from fastapi.responses import StreamingResponse
+
+from relay_gateway.backends.base import Backend
 from relay_gateway.errors import GatewayError
 from relay_gateway.routing.router import Router
-from relay_gateway.schemas.openai import ChatCompletionRequest, ChatCompletionResponse
+from relay_gateway.schemas.openai import (
+    APIErrorBody,
+    APIErrorResponse,
+    ChatCompletionRequest,
+    ChatCompletionResponse,
+)
 
 router = APIRouter(prefix="/v1", tags=["chat"])
-
-
-class StreamingNotImplementedError(GatewayError):
-    status_code = 501
-    error_type = "server_error"
-    code = "streaming_unimplemented"
 
 
 def _get_router(request: Request) -> Router:
@@ -24,16 +27,41 @@ def _get_router(request: Request) -> Router:
     return rt
 
 
+async def _sse_chat_stream(
+    backend: Backend,
+    body: ChatCompletionRequest,
+    upstream_model: str,
+) -> AsyncIterator[bytes]:
+    """Translate a backend chunk stream into OpenAI SSE bytes."""
+    import httpx
+
+    try:
+        async for chunk in backend.stream_chat_completion(body, upstream_model):
+            yield f"data: {chunk.model_dump_json()}\n\n".encode()
+        yield b"data: [DONE]\n\n"
+    except httpx.HTTPError as e:
+        err = APIErrorResponse(
+            error=APIErrorBody(message=str(e), type="upstream_error", code="upstream_error")
+        )
+        yield f"data: {err.model_dump_json()}\n\n".encode()
+
+
 @router.post("/chat/completions", response_model=ChatCompletionResponse)
 async def chat_completions(
     body: ChatCompletionRequest,
     request: Request,
-) -> ChatCompletionResponse:
+):
     rt = _get_router(request)
     backend, upstream_model = rt.resolve(body.model)
 
     if body.stream:
-        # Streaming lands in the next batch of commits.
-        raise StreamingNotImplementedError("streaming chat completions not yet implemented")
+        return StreamingResponse(
+            _sse_chat_stream(backend, body, upstream_model),
+            media_type="text/event-stream",
+            headers={
+                "Cache-Control": "no-cache",
+                "X-Accel-Buffering": "no",  # tell nginx not to buffer
+            },
+        )
 
     return await backend.chat_completion(body, upstream_model)

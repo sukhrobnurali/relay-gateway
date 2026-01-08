@@ -61,14 +61,3 @@ def test_unknown_model_returns_404() -> None:
     assert r.status_code == 404
 
 
-def test_streaming_returns_501_for_now() -> None:
-    with TestClient(create_app(settings=_settings())) as client:
-        r = client.post(
-            "/v1/chat/completions",
-            json={
-                "model": "qwen2.5",
-                "messages": [{"role": "user", "content": "x"}],
-                "stream": True,
-            },
-        )
-    assert r.status_code == 501
