@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import AsyncIterator
 
+import httpx
 from fastapi import APIRouter, Request
 from fastapi.responses import StreamingResponse
 
@@ -40,8 +41,10 @@ async def _sse_chat_stream(
     httpx connection. That stops vLLM/Ollama from continuing to generate tokens
     nobody will read.
     """
-    import httpx
-
+    # Bail out before we open the upstream if the client is already gone -
+    # the previous version only checked after the first chunk arrived.
+    if await request.is_disconnected():
+        return
     try:
         async for chunk in backend.stream_chat_completion(body, upstream_model):
             if await request.is_disconnected():
