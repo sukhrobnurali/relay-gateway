@@ -59,5 +59,3 @@ def test_unknown_model_returns_404() -> None:
             json={"model": "ghost", "messages": [{"role": "user", "content": "?"}]},
         )
     assert r.status_code == 404
-
-
