@@ -31,15 +31,21 @@ async def _sse_chat_stream(
     backend: Backend,
     body: ChatCompletionRequest,
     upstream_model: str,
+    request: Request,
 ) -> AsyncIterator[bytes]:
-    """Translate a backend chunk stream into OpenAI SSE bytes."""
+    """Translate a backend chunk stream into OpenAI SSE bytes.
+
+    Polls ``request.is_disconnected()`` between chunks; on disconnect we exit
+    the loop, which triggers the upstream stream's ``__aexit__`` and closes the
+    httpx connection. That stops vLLM/Ollama from continuing to generate tokens
+    nobody will read.
+    """
     import httpx
 
     try:
         async for chunk in backend.stream_chat_completion(body, upstream_model):
-            # exclude_none keeps each line small and matches what OpenAI emits;
-            # without it, every intermediate chunk dragged a "usage": null
-            # along, which some OpenAI SDK builds reject.
+            if await request.is_disconnected():
+                return
             payload = chunk.model_dump_json(exclude_none=True)
             yield f"data: {payload}\n\n".encode()
         yield b"data: [DONE]\n\n"
@@ -60,7 +66,7 @@ async def chat_completions(
 
     if body.stream:
         return StreamingResponse(
-            _sse_chat_stream(backend, body, upstream_model),
+            _sse_chat_stream(backend, body, upstream_model, request),
             media_type="text/event-stream",
             headers={
                 "Cache-Control": "no-cache",
