@@ -37,13 +37,17 @@ async def _sse_chat_stream(
 
     try:
         async for chunk in backend.stream_chat_completion(body, upstream_model):
-            yield f"data: {chunk.model_dump_json()}\n\n".encode()
+            # exclude_none keeps each line small and matches what OpenAI emits;
+            # without it, every intermediate chunk dragged a "usage": null
+            # along, which some OpenAI SDK builds reject.
+            payload = chunk.model_dump_json(exclude_none=True)
+            yield f"data: {payload}\n\n".encode()
         yield b"data: [DONE]\n\n"
     except httpx.HTTPError as e:
         err = APIErrorResponse(
             error=APIErrorBody(message=str(e), type="upstream_error", code="upstream_error")
         )
-        yield f"data: {err.model_dump_json()}\n\n".encode()
+        yield f"data: {err.model_dump_json(exclude_none=True)}\n\n".encode()
 
 
 @router.post("/chat/completions", response_model=ChatCompletionResponse)
