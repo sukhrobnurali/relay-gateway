@@ -13,6 +13,7 @@ The shapes overlap mostly but not entirely:
 
 from __future__ import annotations
 
+import json
 import time
 import uuid
 from collections.abc import AsyncIterator
@@ -24,6 +25,8 @@ from relay_gateway.config import BackendConfig
 from relay_gateway.schemas.openai import (
     ChatCompletionChoice,
     ChatCompletionChunk,
+    ChatCompletionChunkChoice,
+    ChatCompletionDelta,
     ChatCompletionRequest,
     ChatCompletionResponse,
     ChatMessage,
@@ -182,13 +185,48 @@ class OllamaBackend:
 
     async def stream_chat_completion(
         self,
-        request: ChatCompletionRequest,  # noqa: ARG002
-        upstream_model: str,  # noqa: ARG002
+        request: ChatCompletionRequest,
+        upstream_model: str,
     ) -> AsyncIterator[ChatCompletionChunk]:
-        # Real implementation lands in a follow-up commit.
-        raise NotImplementedError
-        if False:  # pragma: no cover  - keeps the function an async generator
-            yield  # type: ignore[unreachable]
+        """Stream chat completion chunks. Ollama emits NDJSON; we translate
+        each line to one OpenAI ``chat.completion.chunk``."""
+        body = self._build_chat_payload(request, upstream_model, stream=True)
+        chunk_id = f"chatcmpl-{uuid.uuid4().hex[:24]}"
+        created = int(time.time())
+        role_emitted = False
+
+        async with self._client.stream(
+            "POST", f"{self.base_url}/api/chat", json=body
+        ) as resp:
+            resp.raise_for_status()
+            async for line in resp.aiter_lines():
+                if not line:
+                    continue
+                payload = json.loads(line)
+                done = bool(payload.get("done", False))
+                msg = payload.get("message") or {}
+
+                delta_kwargs: dict[str, Any] = {}
+                if not role_emitted and msg.get("role"):
+                    delta_kwargs["role"] = msg["role"]
+                    role_emitted = True
+                if msg.get("content"):
+                    delta_kwargs["content"] = msg["content"]
+
+                choice = ChatCompletionChunkChoice(
+                    index=0,
+                    delta=ChatCompletionDelta(**delta_kwargs),
+                    finish_reason=self._finish_reason(payload.get("done_reason"))  # type: ignore[arg-type]
+                    if done
+                    else None,
+                )
+                yield ChatCompletionChunk(
+                    id=chunk_id,
+                    created=created,
+                    model=request.model,
+                    choices=[choice],
+                    usage=self._usage_from_ollama(payload) if done else None,
+                )
 
     # -- completions / embeddings (stubs filled in on later days) -----------
 
