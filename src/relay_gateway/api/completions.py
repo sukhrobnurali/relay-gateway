@@ -36,7 +36,5 @@ async def completions(
     backend, upstream_model = rt.resolve(body.model)
 
     if body.stream:
-        raise StreamingNotImplementedError(
-            "streaming legacy completions are not supported in v0.1"
-        )
+        raise StreamingNotImplementedError("streaming legacy completions are not supported in v0.1")
     return await backend.completion(body, upstream_model)

@@ -195,9 +195,7 @@ class OllamaBackend:
         created = int(time.time())
         role_emitted = False
 
-        async with self._client.stream(
-            "POST", f"{self.base_url}/api/chat", json=body
-        ) as resp:
+        async with self._client.stream("POST", f"{self.base_url}/api/chat", json=body) as resp:
             resp.raise_for_status()
             async for line in resp.aiter_lines():
                 if not line:
@@ -241,8 +239,10 @@ class OllamaBackend:
         prompt: str
         if isinstance(request.prompt, str):
             prompt = request.prompt
-        elif isinstance(request.prompt, list) and request.prompt and isinstance(
-            request.prompt[0], str
+        elif (
+            isinstance(request.prompt, list)
+            and request.prompt
+            and isinstance(request.prompt[0], str)
         ):
             prompt = "\n".join(p for p in request.prompt if isinstance(p, str))
         else:
