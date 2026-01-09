@@ -8,7 +8,7 @@ from fastapi import Header, Request
 
 from relay_gateway.auth.api_key import extract_bearer_token, find_matching_key
 from relay_gateway.config import APIKey, Settings
-from relay_gateway.errors import AuthenticationError
+from relay_gateway.errors import AuthenticationError, PermissionDeniedError
 
 
 def authenticate(
@@ -41,3 +41,19 @@ def authenticate(
     # Stash for downstream middleware (rate limit, logging) to use.
     request.state.api_key = matched
     return matched
+
+
+def assert_scope_allows(api_key: APIKey, model: str) -> None:
+    """Raise ``PermissionDeniedError`` if the key cannot access ``model``.
+
+    An empty ``scopes`` list means "no restriction". Otherwise the requested
+    model must appear in the list verbatim.
+    """
+    if not api_key.scopes:
+        return
+    if model not in api_key.scopes:
+        raise PermissionDeniedError(
+            f"key `{api_key.name}` is not authorised for model `{model}`",
+            code="model_access_denied",
+            param="model",
+        )
