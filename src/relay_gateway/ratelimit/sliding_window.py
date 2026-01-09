@@ -32,10 +32,12 @@ redis.call('ZREMRANGEBYSCORE', key, 0, now - window)
 local current = tonumber(redis.call('ZCARD', key))
 if current + cost > limit then
     local earliest = redis.call('ZRANGE', key, 0, 0, 'WITHSCORES')
-    local retry_after = 0
+    -- floor at 1ms: a client retrying exactly when earliest expires races
+    -- the next ZREMRANGEBYSCORE and gets denied a second time.
+    local retry_after = 1
     if #earliest >= 2 then
-        retry_after = (tonumber(earliest[2]) + window) - now
-        if retry_after < 0 then retry_after = 0 end
+        retry_after = (tonumber(earliest[2]) + window) - now + 1
+        if retry_after < 1 then retry_after = 1 end
     end
     return {0, current, retry_after}
 end
