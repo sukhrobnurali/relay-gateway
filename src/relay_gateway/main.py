@@ -12,6 +12,7 @@ from relay_gateway.api.chat import router as chat_router
 from relay_gateway.api.completions import router as completions_router
 from relay_gateway.api.health import router as health_router
 from relay_gateway.api.models import router as models_router
+from relay_gateway.auth.middleware import AuthMiddleware
 from relay_gateway.config import Settings, load_settings
 from relay_gateway.errors import install_exception_handlers
 from relay_gateway.ratelimit.middleware import RateLimitMiddleware
@@ -50,6 +51,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     if limiter is not None:
         app.state.limiter = limiter
         app.add_middleware(RateLimitMiddleware, settings=settings, limiter=limiter)
+    # Auth is added last so it sits outermost and populates ``request.state.api_key``
+    # before the rate limiter reads it.
+    app.add_middleware(AuthMiddleware, settings=settings)
     install_exception_handlers(app)
     app.include_router(health_router)
     app.include_router(models_router)

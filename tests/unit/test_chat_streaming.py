@@ -14,6 +14,7 @@ from relay_gateway.main import create_app
 
 def _settings() -> Settings:
     return Settings(
+        auth_enabled=False,
         backends={
             "ollama": BackendConfig(type="ollama", base_url="http://ollama:11434"),  # type: ignore[arg-type]
         },

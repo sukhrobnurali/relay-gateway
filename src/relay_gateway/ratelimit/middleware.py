@@ -6,9 +6,8 @@ bypass the ``GatewayError`` handler. To keep the OpenAI-shaped 429 body
 consistent we build the ``JSONResponse`` directly instead of raising
 ``RateLimitedError``.
 
-Auth duplication note: the middleware re-extracts the bearer token because the
-``authenticate`` dependency runs *after* middleware in the request lifecycle.
-The auth-into-middleware refactor on Day 4 collapses that.
+The caller's ``APIKey`` is read from ``request.state.api_key``, which the
+``AuthMiddleware`` sets when wrapped *outside* this layer.
 """
 
 from __future__ import annotations
@@ -18,7 +17,6 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 from starlette.types import ASGIApp
 
-from relay_gateway.auth.api_key import extract_bearer_token, find_matching_key
 from relay_gateway.config import APIKey, Settings
 from relay_gateway.ratelimit.sliding_window import SlidingWindowLimiter, retry_after_seconds
 
@@ -92,11 +90,4 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
 
     def _resolve_api_key(self, request: Request) -> APIKey | None:
         cached = getattr(request.state, "api_key", None)
-        if isinstance(cached, APIKey):
-            return cached
-        if not self._settings.auth_enabled:
-            return None
-        token = extract_bearer_token(request.headers.get("authorization"))
-        if token is None:
-            return None
-        return find_matching_key(token, self._settings.api_keys)
+        return cached if isinstance(cached, APIKey) else None

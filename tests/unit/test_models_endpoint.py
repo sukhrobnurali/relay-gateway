@@ -10,6 +10,7 @@ from relay_gateway.main import create_app
 
 def _settings_with_models() -> Settings:
     return Settings(
+        auth_enabled=False,
         backends={
             "ollama-local": BackendConfig(type="ollama", base_url="http://localhost:11434"),  # type: ignore[arg-type]
         },
@@ -34,7 +35,7 @@ def test_models_endpoint_returns_configured() -> None:
 
 
 def test_models_endpoint_empty_when_no_config() -> None:
-    client = TestClient(create_app(settings=Settings()))
+    client = TestClient(create_app(settings=Settings(auth_enabled=False)))
     r = client.get("/v1/models")
     assert r.status_code == 200
     assert r.json() == {"object": "list", "data": []}
