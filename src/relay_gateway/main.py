@@ -14,11 +14,20 @@ from relay_gateway.api.health import router as health_router
 from relay_gateway.api.models import router as models_router
 from relay_gateway.config import Settings, load_settings
 from relay_gateway.errors import install_exception_handlers
+from relay_gateway.ratelimit.middleware import RateLimitMiddleware
+from relay_gateway.ratelimit.redis_store import make_redis_client
+from relay_gateway.ratelimit.sliding_window import SlidingWindowLimiter
 from relay_gateway.routing.router import Router
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or load_settings()
+
+    redis_client = None
+    limiter: SlidingWindowLimiter | None = None
+    if settings.rate_limit_enabled and settings.redis_url:
+        redis_client = make_redis_client(settings.redis_url)
+        limiter = SlidingWindowLimiter(redis_client)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
@@ -28,6 +37,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             yield
         finally:
             await rt.aclose()
+            if redis_client is not None:
+                await redis_client.aclose()
 
     app = FastAPI(
         title="relay-gateway",
@@ -36,6 +47,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         lifespan=lifespan,
     )
     app.state.settings = settings
+    if limiter is not None:
+        app.state.limiter = limiter
+        app.add_middleware(RateLimitMiddleware, settings=settings, limiter=limiter)
     install_exception_handlers(app)
     app.include_router(health_router)
     app.include_router(models_router)
