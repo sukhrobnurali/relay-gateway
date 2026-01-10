@@ -32,9 +32,7 @@ async def completions(
     body: CompletionRequest,
     request: Request,
 ) -> CompletionResponse:
-    rt = _get_router(request)
-    backend, upstream_model = rt.resolve(body.model)
-
     if body.stream:
         raise StreamingNotImplementedError("streaming legacy completions are not supported in v0.1")
-    return await backend.completion(body, upstream_model)
+    rt = _get_router(request)
+    return await rt.execute_completion(body)

@@ -65,9 +65,11 @@ async def chat_completions(
     request: Request,
 ):
     rt = _get_router(request)
-    backend, upstream_model = rt.resolve(body.model)
 
     if body.stream:
+        # Streaming uses only the primary route - we can't roll back already
+        # emitted chunks if a mid-stream failure happens.
+        backend, upstream_model = rt.resolve(body.model)
         return StreamingResponse(
             _sse_chat_stream(backend, body, upstream_model, request),
             media_type="text/event-stream",
@@ -77,4 +79,4 @@ async def chat_completions(
             },
         )
 
-    return await backend.chat_completion(body, upstream_model)
+    return await rt.execute_chat(body)
