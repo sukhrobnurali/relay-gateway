@@ -163,11 +163,29 @@ def install_exception_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(httpx.HTTPStatusError)
     async def _upstream_http(_request: Request, exc: httpx.HTTPStatusError) -> JSONResponse:
+        status = exc.response.status_code
+        if status in (502, 503, 504):
+            # Preserve the upstream's own gateway/unavailable status so callers
+            # can keep their own retry-with-backoff logic.
+            return _shape_response(
+                f"upstream returned HTTP {status}",
+                "upstream_error",
+                status,
+                code="upstream_overloaded",
+            )
+        if 500 <= status < 600:
+            return _shape_response(
+                f"upstream returned HTTP {status}",
+                "upstream_error",
+                502,
+                code="upstream_error",
+            )
+        # 4xx leaks through unchanged - the client's request was the problem.
         return _shape_response(
-            f"upstream returned HTTP {exc.response.status_code}",
-            "upstream_error",
-            502,
-            code="upstream_http_error",
+            f"upstream returned HTTP {status}",
+            "invalid_request_error",
+            status,
+            code="upstream_invalid_request",
         )
 
     @app.exception_handler(httpx.HTTPError)
