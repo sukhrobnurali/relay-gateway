@@ -60,3 +60,48 @@ def test_unknown_model_returns_404() -> None:
             json={"model": "ghost", "messages": [{"role": "user", "content": "?"}]},
         )
     assert r.status_code == 404
+
+
+def _vllm_settings() -> Settings:
+    return Settings(
+        auth_enabled=False,
+        backends={
+            "vllm-local": BackendConfig(type="vllm", base_url="http://vllm:8000"),  # type: ignore[arg-type]
+        },
+        models={"qwen-vllm": ModelRoute(backend="vllm-local", upstream_model="Qwen2.5-7B")},
+    )
+
+
+@respx.mock
+def test_chat_completion_routes_to_vllm() -> None:
+    respx.post("http://vllm:8000/v1/chat/completions").mock(
+        return_value=Response(
+            200,
+            json={
+                "id": "chatcmpl-x",
+                "object": "chat.completion",
+                "created": 1700000000,
+                "model": "Qwen2.5-7B",
+                "choices": [
+                    {
+                        "index": 0,
+                        "message": {"role": "assistant", "content": "ok from vllm"},
+                        "finish_reason": "stop",
+                    }
+                ],
+                "usage": {"prompt_tokens": 5, "completion_tokens": 3, "total_tokens": 8},
+            },
+        )
+    )
+    with TestClient(create_app(settings=_vllm_settings())) as client:
+        r = client.post(
+            "/v1/chat/completions",
+            json={
+                "model": "qwen-vllm",
+                "messages": [{"role": "user", "content": "ping"}],
+            },
+        )
+    assert r.status_code == 200
+    body = r.json()
+    assert body["model"] == "qwen-vllm"
+    assert body["choices"][0]["message"]["content"] == "ok from vllm"
