@@ -10,6 +10,7 @@ from fastapi import FastAPI
 from relay_gateway import __version__
 from relay_gateway.api.chat import router as chat_router
 from relay_gateway.api.completions import router as completions_router
+from relay_gateway.api.embeddings import router as embeddings_router
 from relay_gateway.api.health import router as health_router
 from relay_gateway.api.models import router as models_router
 from relay_gateway.auth.middleware import AuthMiddleware
@@ -59,6 +60,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(models_router)
     app.include_router(chat_router)
     app.include_router(completions_router)
+    app.include_router(embeddings_router)
     return app
 
 
