@@ -12,6 +12,7 @@ import httpx
 
 from relay_gateway.backends.base import Backend
 from relay_gateway.backends.ollama import OllamaBackend
+from relay_gateway.backends.openai import OpenAIBackend
 from relay_gateway.backends.vllm import VLLMBackend
 from relay_gateway.config import BackendConfig, Settings
 
@@ -45,7 +46,7 @@ def _build_backend(name: str, config: BackendConfig, client: httpx.AsyncClient) 
         case "vllm":
             return VLLMBackend(name, config, client=client)
         case "openai":
-            raise UnsupportedBackendTypeError(config.type)
+            return OpenAIBackend(name, config, client=client)
         case _:  # pragma: no cover - exhaustive over the Literal
             raise UnsupportedBackendTypeError(config.type)
 
