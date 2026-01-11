@@ -10,6 +10,7 @@ from fastapi.responses import StreamingResponse
 
 from relay_gateway.backends.base import Backend
 from relay_gateway.errors import GatewayError
+from relay_gateway.ratelimit.middleware import enforce_tpm
 from relay_gateway.routing.router import Router
 from relay_gateway.schemas.openai import (
     APIErrorBody,
@@ -64,6 +65,7 @@ async def chat_completions(
     body: ChatCompletionRequest,
     request: Request,
 ):
+    await enforce_tpm(request, body)
     rt = _get_router(request)
 
     if body.stream:

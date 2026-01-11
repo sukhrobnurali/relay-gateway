@@ -5,6 +5,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Request
 
 from relay_gateway.errors import GatewayError
+from relay_gateway.ratelimit.middleware import enforce_tpm
 from relay_gateway.routing.router import Router
 from relay_gateway.schemas.openai import EmbeddingsRequest, EmbeddingsResponse
 
@@ -23,5 +24,6 @@ async def embeddings(
     body: EmbeddingsRequest,
     request: Request,
 ) -> EmbeddingsResponse:
+    await enforce_tpm(request, body)
     rt = _get_router(request)
     return await rt.execute_embeddings(body)
