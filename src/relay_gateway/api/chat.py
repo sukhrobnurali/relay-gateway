@@ -11,6 +11,7 @@ from fastapi.responses import StreamingResponse
 from relay_gateway.backends.base import Backend
 from relay_gateway.errors import GatewayError
 from relay_gateway.ratelimit.middleware import enforce_tpm
+from relay_gateway.ratelimit.tokenization import count_request_tokens
 from relay_gateway.routing.router import Router
 from relay_gateway.schemas.openai import (
     APIErrorBody,
@@ -67,13 +68,17 @@ async def chat_completions(
 ):
     await enforce_tpm(request, body)
     rt = _get_router(request)
+    primary, _ = rt.resolve(body.model)
+    request.state.model = body.model
+    request.state.backend = primary.name
+    request.state.tokens_in = count_request_tokens(body)
 
     if body.stream:
         # Streaming uses only the primary route - we can't roll back already
         # emitted chunks if a mid-stream failure happens.
-        backend, upstream_model = rt.resolve(body.model)
+        upstream_model = rt.resolve(body.model)[1]
         return StreamingResponse(
-            _sse_chat_stream(backend, body, upstream_model, request),
+            _sse_chat_stream(primary, body, upstream_model, request),
             media_type="text/event-stream",
             headers={
                 "Cache-Control": "no-cache",
@@ -81,4 +86,7 @@ async def chat_completions(
             },
         )
 
-    return await rt.execute_chat(body)
+    response = await rt.execute_chat(body)
+    if response.usage is not None:
+        request.state.tokens_out = response.usage.completion_tokens
+    return response
