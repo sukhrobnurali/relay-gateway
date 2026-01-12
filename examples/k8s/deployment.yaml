@@ -1,0 +1,59 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: relay-gateway
+  labels:
+    app: relay-gateway
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: relay-gateway
+  template:
+    metadata:
+      labels:
+        app: relay-gateway
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+        prometheus.io/path: "/metrics"
+    spec:
+      containers:
+        - name: gateway
+          image: ghcr.io/sukhrobnurali/relay-gateway:0.1.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+              name: http
+          env:
+            - name: RELAY_CONFIG_FILE
+              value: /etc/relay-gateway/config.yaml
+            - name: RELAY_SERVER__LOG_LEVEL
+              value: INFO
+          volumeMounts:
+            - name: config
+              mountPath: /etc/relay-gateway
+              readOnly: true
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: 8080
+            periodSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            periodSeconds: 10
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "256Mi"
+            limits:
+              cpu: "1"
+              memory: "512Mi"
+      volumes:
+        - name: config
+          configMap:
+            name: relay-gateway-config

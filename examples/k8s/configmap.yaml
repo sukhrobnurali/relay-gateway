@@ -1,0 +1,31 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: relay-gateway-config
+data:
+  config.yaml: |
+    server:
+      port: 8080
+      log_level: INFO
+
+    redis_url: redis://redis:6379/0
+
+    backends:
+      ollama-local:
+        type: ollama
+        base_url: http://ollama:11434
+
+    models:
+      qwen2.5:
+        backend: ollama-local
+        upstream_model: qwen2.5:7b
+
+    api_keys:
+      # Replace with your real argon2 hash. Generate with:
+      #   uv run python -c "from argon2 import PasswordHasher; print(PasswordHasher().hash('your-key'))"
+      - name: dev
+        hash: $argon2id$v=19$m=65536,t=3,p=4$REPLACEME
+
+    default_limits:
+      rpm: 60
+      tpm: 30000
