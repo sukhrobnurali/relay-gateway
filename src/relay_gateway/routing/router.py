@@ -125,9 +125,7 @@ class Router:
             queue.extend(route.fallbacks)
         return chain
 
-    async def execute_chat(
-        self, request: ChatCompletionRequest
-    ) -> ChatCompletionResponse:
+    async def execute_chat(self, request: ChatCompletionRequest) -> ChatCompletionResponse:
         """Try the primary route and any fallbacks until one succeeds."""
         chain = self.resolve_chain(request.model)
         last_err: httpx.HTTPError | None = None
@@ -143,9 +141,7 @@ class Router:
                 last_err = e
         raise last_err  # type: ignore[misc]
 
-    async def execute_completion(
-        self, request: CompletionRequest
-    ) -> CompletionResponse:
+    async def execute_completion(self, request: CompletionRequest) -> CompletionResponse:
         chain = self.resolve_chain(request.model)
         last_err: httpx.HTTPError | None = None
         for backend, upstream_model in chain:
@@ -159,9 +155,7 @@ class Router:
                 last_err = e
         raise last_err  # type: ignore[misc]
 
-    async def execute_embeddings(
-        self, request: EmbeddingsRequest
-    ) -> EmbeddingsResponse:
+    async def execute_embeddings(self, request: EmbeddingsRequest) -> EmbeddingsResponse:
         chain = self.resolve_chain(request.model)
         last_err: httpx.HTTPError | None = None
         for backend, upstream_model in chain:

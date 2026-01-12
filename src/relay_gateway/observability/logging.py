@@ -53,9 +53,7 @@ class RequestLogMiddleware(BaseHTTPMiddleware):
         super().__init__(app)
         self._request_id_header = settings.server.request_id_header
 
-    async def dispatch(
-        self, request: Request, call_next: RequestResponseEndpoint
-    ) -> Response:
+    async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
         request_id = request.headers.get(self._request_id_header) or uuid.uuid4().hex
         request.state.request_id = request_id
 

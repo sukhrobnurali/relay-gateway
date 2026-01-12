@@ -71,7 +71,7 @@ non-streaming requests use fallbacks; streaming sticks to the primary.
 | key      | type        | default | notes |
 |----------|-------------|---------|-------|
 | `name`   | string      | required | Used in logs, metrics, and rate-limit bucket keys. |
-| `hash`   | string (argon2 encoded) | required | Must start with `$argon2`. Generate with `relay-gateway hash <plaintext>`. |
+| `hash`   | string (argon2 encoded) | required | Must start with `$argon2`. Generate with `uv run python -c "from argon2 import PasswordHasher as P; print(P().hash('your-key'))"`. |
 | `scopes` | list<string>| `[]`    | If non-empty, only these model aliases are allowed. |
 | `limits` | RateLimit \| null | `null` | Per-key override of `default_limits`. |
 

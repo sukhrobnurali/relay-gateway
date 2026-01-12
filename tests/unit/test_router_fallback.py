@@ -57,9 +57,7 @@ async def test_falls_over_on_primary_5xx() -> None:
 
     rt = Router(_settings())
     try:
-        req = ChatCompletionRequest(
-            model="main", messages=[ChatMessage(role="user", content="hi")]
-        )
+        req = ChatCompletionRequest(model="main", messages=[ChatMessage(role="user", content="hi")])
         out = await rt.execute_chat(req)
     finally:
         await rt.aclose()
@@ -82,9 +80,7 @@ async def test_4xx_on_primary_does_not_fail_over() -> None:
 
     rt = Router(_settings())
     try:
-        req = ChatCompletionRequest(
-            model="main", messages=[ChatMessage(role="user", content="hi")]
-        )
+        req = ChatCompletionRequest(model="main", messages=[ChatMessage(role="user", content="hi")])
         try:
             await rt.execute_chat(req)
         except httpx.HTTPStatusError as e:
@@ -108,9 +104,7 @@ async def test_connection_error_falls_over() -> None:
 
     rt = Router(_settings())
     try:
-        req = ChatCompletionRequest(
-            model="main", messages=[ChatMessage(role="user", content="hi")]
-        )
+        req = ChatCompletionRequest(model="main", messages=[ChatMessage(role="user", content="hi")])
         out = await rt.execute_chat(req)
     finally:
         await rt.aclose()
@@ -121,18 +115,14 @@ async def test_connection_error_falls_over() -> None:
 
 @respx.mock
 async def test_all_backends_failing_surfaces_last_error() -> None:
-    respx.post("http://primary:8000/v1/chat/completions").mock(
-        return_value=Response(502, json={})
-    )
+    respx.post("http://primary:8000/v1/chat/completions").mock(return_value=Response(502, json={}))
     respx.post("http://secondary:8000/v1/chat/completions").mock(
         return_value=Response(504, json={})
     )
 
     rt = Router(_settings())
     try:
-        req = ChatCompletionRequest(
-            model="main", messages=[ChatMessage(role="user", content="hi")]
-        )
+        req = ChatCompletionRequest(model="main", messages=[ChatMessage(role="user", content="hi")])
         try:
             await rt.execute_chat(req)
         except httpx.HTTPStatusError as e:

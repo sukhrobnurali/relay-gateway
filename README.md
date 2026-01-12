@@ -123,7 +123,8 @@ models:
 
 api_keys:
   - name: dev
-    hash: $argon2id$v=19$m=65536,t=3,p=4$...   # generate with `relay-gateway hash <key>`
+    # generate with: uv run python -c "from argon2 import PasswordHasher as P; print(P().hash('your-key'))"
+    hash: $argon2id$v=19$m=65536,t=3,p=4$...
     scopes: [qwen2.5]
     limits:
       rpm: 60

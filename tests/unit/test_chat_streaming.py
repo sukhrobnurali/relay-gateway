@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from typing import cast
 
 import respx
 from fastapi.testclient import TestClient
@@ -80,11 +81,20 @@ def test_streaming_chat_emits_sse_chunks_and_done() -> None:
     assert saw_done
     # one event per upstream NDJSON line
     assert len(events) == 3
+
+    def _delta(event: dict[str, object]) -> dict[str, object]:
+        choices = cast("list[dict[str, object]]", event["choices"])
+        return cast("dict[str, object]", choices[0]["delta"])
+
+    def _finish(event: dict[str, object]) -> object:
+        choices = cast("list[dict[str, object]]", event["choices"])
+        return choices[0]["finish_reason"]
+
     # role only on the first delta
-    assert events[0]["choices"][0]["delta"].get("role") == "assistant"
-    assert "role" not in events[1]["choices"][0]["delta"]
+    assert _delta(events[0]).get("role") == "assistant"
+    assert "role" not in _delta(events[1])
     # final chunk carries finish_reason and usage; intermediate ones do not.
-    assert events[-1]["choices"][0]["finish_reason"] == "stop"
+    assert _finish(events[-1]) == "stop"
     assert events[-1]["usage"] == {
         "prompt_tokens": 5,
         "completion_tokens": 2,

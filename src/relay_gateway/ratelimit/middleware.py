@@ -117,9 +117,7 @@ async def enforce_tpm(
     api_key = getattr(request.state, "api_key", None)
     if not isinstance(api_key, APIKey):
         return
-    limiter: SlidingWindowLimiter | None = getattr(
-        request.app.state, "limiter", None
-    )
+    limiter: SlidingWindowLimiter | None = getattr(request.app.state, "limiter", None)
     if limiter is None:
         return
 

@@ -67,9 +67,7 @@ async def test_health_pings_models_endpoint() -> None:
 
 @respx.mock
 async def test_health_returns_false_on_error() -> None:
-    respx.get("https://api.openai.com/v1/models").mock(
-        side_effect=httpx.ConnectError("boom")
-    )
+    respx.get("https://api.openai.com/v1/models").mock(side_effect=httpx.ConnectError("boom"))
     async with httpx.AsyncClient() as client:
         backend = _backend(client)
         assert await backend.health() is False
